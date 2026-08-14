@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>우리집 칭찬매니저 🎀</title>
+  
+  <!-- PWA Settings for Mobile Home Screen -->
+  <link rel="manifest" href="data:application/json,{\"name\":\"우리집 칭찬매니저\",\"short_name\":\"칭찬매니저\",\"start_url\":\".\",\"display\":\"standalone\",\"background_color\":\"#FFF5F7\",\"theme_color\":\"#FFB7B2\"}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="칭찬매니저">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Canvas Confetti for rewards celebration -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- MQTT.js for Zero-Config Real-Time Cross-Device WebSocket Sync -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/4.3.7/mqtt.min.js"></script>
+  <!-- QRCode.js for phone invitation QR code -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            pastelPink: '#FFB7B2',
+            pastelPinkLight: '#FFF0F2',
+            pastelYellow: '#FFE5A3',
+            pastelYellowLight: '#FFFBEB',
+            pastelMint: '#B5EAD7',
+            pastelMintDark: '#72C1A8',
+            pastelPurple: '#E2F0CB',
+            pastelLavender: '#E0C3FC',
+            pastelBlue: '#C7CEEA',
+            pastelBlueLight: '#F0F4FF',
+            pastelPeach: '#FFDAC1',
+            textDark: '#4A3E3D',
+            textMuted: '#8C7A79'
+          },
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbar & mobile touch feel */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 10px; }
+    body {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .card-gradient {
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #334155 100%);
+    }
+    .badge-bounce {
+      animation: bounce 2s infinite;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    .wheel-spin {
+      transition: transform 3.5s cubic-bezier(0.15, 0.99, 0.18, 1);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex justify-center items-start pb-10">
+
+  <!-- Main Mobile Container -->
+  <div id="app" class="w-full max-w-md bg-slate-50 min-h-screen shadow-2xl rounded-none md:rounded-3xl overflow-hidden flex flex-col relative border-0 md:border md:border-slate-200 my-0 md:my-4">
+
+    <!-- Header Section (Modern Card App Header) -->
+    <header class="bg-slate-900 text-white p-5 pb-6 rounded-b-3xl shadow-md relative">
+      <div class="flex justify-between items-center mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-indigo-600/80 flex items-center justify-center text-xs font-black tracking-wider text-white border border-indigo-400/30">
+            PAY
+          </div>
+          <h1 class="font-bold text-base tracking-tight text-white">우리집 칭찬카드</h1>
+        </div>
+        <!-- Profile / Role Selector -->
+        <button id="roleToggleBtn" onclick="openRoleModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs px-3 py-1.5 rounded-full border border-slate-700/80 shadow-xs flex items-center gap-1.5 transition-all">
+          <span id="roleIcon">👧</span>
+          <span id="roleName">첫째</span>
+          <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+        </button>
+      </div>
+
+      <!-- Sync Room Badge -->
+      <div class="flex items-center justify-between text-xs bg-slate-800/80 backdrop-blur-md rounded-2xl px-3.5 py-2 border border-slate-700 text-slate-300">
+        <div class="flex items-center gap-1.5 overflow-hidden">
+          <i class="fa-solid fa-wifi text-emerald-400 text-xs"></i>
+          <span id="familyRoomDisplay" class="font-medium text-xs text-slate-200 truncate">연결 코드: 연결 중...</span>
+        </div>
+        <div class="flex gap-1.5">
+          <button onclick="openShareModal()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 active:scale-95 transition-all">
+            <i class="fa-solid fa-qrcode text-[10px]"></i> QR
+          </button>
+          <button onclick="openSyncModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold active:scale-95 transition-all">
+            코드 변경
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Top Stats & Premium Card Section -->
+    <section class="px-4 -mt-4 z-10">
+      <div class="card-gradient rounded-2xl p-5 text-white shadow-xl border border-slate-700/60 relative overflow-hidden">
+        <!-- IC Chip & Card Decoration -->
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <span class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider">Family Manager Card</span>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <div class="w-6 h-4 bg-amber-300/80 rounded-xs border border-amber-400/50 flex items-center justify-center">
+                <div class="w-3 h-2 border border-amber-600/40 rounded-xs"></div>
+              </div>
+              <span class="text-[11px] text-slate-300 font-mono tracking-widest">**** 7701</span>
+            </div>
+          </div>
+          <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-semibold">실시간 동기화</span>
+        </div>
+
+        <!-- Point Balance -->
+        <div class="flex items-end justify-between">
+          <div>
+            <p class="text-[11px] text-slate-400 font-medium">보유 포인트 & 용돈 잔액</p>
+            <div class="flex items-baseline gap-1 mt-0.5">
+              <span id="pointDisplay" class="text-3xl font-extrabold tracking-tight text-white">0</span>
+              <span class="text-sm font-bold text-amber-400">P</span>
+            </div>
+          </div>
+
+          <button onclick="openRewardShopModal()" class="bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 font-bold px-3.5 py-2 rounded-xl text-xs shadow-md active:scale-95 transition-all flex items-center gap-1.5">
+            <span>🎁</span>
+            <span>보상/혜택</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sticker Board Banner -->
+    <section class="px-4 mt-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <div class="flex justify-between items-center mb-2.5">
+          <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <span class="text-indigo-600">✨</span>
+            <span>칭찬 스티커 적립현황</span>
+            <span id="stickerCount" class="text-indigo-600 font-bold">(0개)</span>
+          </span>
+          <span class="text-[10px] text-slate-400 font-medium">100% 완료 승인 = 🌟 1개</span>
+        </div>
+        <!-- Sticker Grid -->
+        <div id="stickerGrid" class="grid grid-cols-5 gap-2">
+          <!-- JS dynamic render -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs (3 Tabs) -->
+    <div class="px-4 mt-4">
+      <div class="flex bg-slate-200/80 p-1 rounded-2xl text-[11px] font-bold border border-slate-300/50">
+        <button id="tabTasksBtn" onclick="switchTab('tasks')" class="flex-1 py-2 rounded-xl text-center transition-all bg-white text-slate-900 shadow-xs">
+          📚 과제 (<span id="taskBadgeCount">0</span>)
+        </button>
+        <button id="tabScheduleBtn" onclick="switchTab('schedule')" class="flex-1 py-2 rounded-xl text-center transition-all text-slate-500 hover:text-slate-800">
+          📅 학원 일정
+        </button>
+        <button id="tabHistoryBtn" onclick="switchTab('history')" class="flex-1 py-2 rounded-xl text-center transition-all text-slate-500 hover:text-slate-800">
+          📜 활동 기록
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 px-4 py-4 space-y-4">
+
+      <!-- TAB 1: Tasks & Homework Checklist -->
+      <div id="tasksTab" class="space-y-3">
+        <div class="flex justify-between items-center px-1">
+          <div class="flex items-center gap-1.5">
+            <h2 class="font-bold text-xs text-slate-500 uppercase tracking-wider">오늘의 도전 과제</h2>
+          </div>
+          <button onclick="openAddTaskModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs active:scale-95 flex items-center gap-1 transition-all">
+            <i class="fa-solid fa-plus text-[10px]"></i> 과제 추가
+          </button>
+        </div>
+
+        <!-- Task List Container -->
+        <div id="taskList" class="space-y-2.5">
+          <!-- Dynamic tasks rendered here -->
+        </div>
+      </div>
+
+      <!-- TAB 2: Schedule & Tutoring Timetable -->
+      <div id="scheduleTab" class="space-y-3 hidden">
+        <div class="flex justify-between items-center px-1">
+          <div>
+            <h2 class="font-bold text-xs text-slate-500 uppercase tracking-wider">오늘의 학원 & 과외 일정</h2>
+          </div>
+          <button onclick="openAddScheduleModal()" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-xs active:scale-95 flex items-center gap-1 transition-all">
+            <i class="fa-solid fa-plus text-[10px]"></i> 일정 추가
+          </button>
+        </div>
+
+        <!-- Schedule List Container -->
+        <div id="scheduleList" class="space-y-2.5">
+          <!-- Dynamic schedule rendered here -->
+        </div>
+      </div>
+
+      <!-- TAB 3: Activity Log / History (NEW) -->
+      <div id="historyTab" class="space-y-3 hidden">
+        <div class="flex justify-between items-center px-1">
+          <div>
+            <h2 class="font-bold text-xs text-slate-500 uppercase tracking-wider">가족 활동 내역 (누가 무엇을 했나요?)</h2>
+          </div>
+          <button onclick="clearHistoryLogs()" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-red-500 text-[10px] font-semibold transition-all">
+            기록 비우기
+          </button>
+        </div>
+
+        <!-- Activity History List -->
+        <div id="historyList" class="space-y-2">
+          <!-- Dynamic logs rendered here -->
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Footer Sync Indicator -->
+    <footer class="text-center py-3 text-[11px] text-slate-400 border-t border-slate-200/60 bg-white">
+      <span id="syncStatusText"><i class="fa-solid fa-rotate text-slate-300 animate-spin mr-1"></i> 동기화 준비 중</span>
+    </footer>
+  </div>
+
+  <!-- MODALS SECTION -->
+
+  <!-- 1. Role Selection Modal -->
+  <div id="roleModal" class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="text-center">
+        <h3 class="font-bold text-sm text-slate-900">프로필 선택 👨‍👩‍👧‍👧</h3>
+        <p class="text-xs text-slate-400 mt-0.5">사용할 모드를 선택해 주세요 (수정자 기록용)</p>
+      </div>
+
+      <div class="space-y-2">
+        <button onclick="setRole('child_1', '첫째')" class="w-full p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/40 flex items-center gap-3 active:scale-98 transition-all">
+          <span class="text-2xl">👧</span>
+          <div class="text-left">
+            <div class="font-bold text-xs text-slate-800">첫째 모드</div>
+            <div class="text-[10px] text-slate-400">과제 기록 & 혜택 교환</div>
+          </div>
+        </button>
+
+        <button onclick="setRole('child_2', '둘째')" class="w-full p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/40 flex items-center gap-3 active:scale-98 transition-all">
+          <span class="text-2xl">👱‍♀️</span>
+          <div class="text-left">
+            <div class="font-bold text-xs text-slate-800">둘째 모드</div>
+            <div class="text-[10px] text-slate-400">과제 기록 & 혜택 교환</div>
+          </div>
+        </button>
+
+        <button onclick="setRole('parent_mom', '엄마')" class="w-full p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/40 flex items-center gap-3 active:scale-98 transition-all">
+          <span class="text-2xl">👩</span>
+          <div class="text-left">
+            <div class="font-bold text-xs text-slate-800">엄마 모드</div>
+            <div class="text-[10px] text-slate-400">과제 승인 & 시간표/포인트 관리</div>
+          </div>
+        </button>
+
+        <button onclick="setRole('parent_dad', '아빠')" class="w-full p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/40 flex items-center gap-3 active:scale-98 transition-all">
+          <span class="text-2xl">👨</span>
+          <div class="text-left">
+            <div class="font-bold text-xs text-slate-800">아빠 모드</div>
+            <div class="text-[10px] text-slate-400">과제 승인 & 시간표/포인트 관리</div>
+          </div>
+        </button>
+      </div>
+
+      <button onclick="closeModal('roleModal')" class="w-full py-2.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-500 hover:bg-slate-200">
+        닫기
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. Family Sync Code Modal -->
+  <div id="syncModal" class="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-pink-100 space-y-4">
+      <div class="text-center">
+        <div class="text-3xl mb-1">👨‍👩‍👧‍👦</div>
+        <h3 class="font-bold text-base text-textDark">가족 실시간 연동 코드</h3>
+        <p class="text-xs text-textMuted mt-1">모든 가족 폰에서 동일한 코드를 입력하면 실시간으로 시간표와 용돈이 연결됩니다!</p>
+      </div>
+
+      <div class="space-y-2">
+        <label class="text-xs font-bold text-textMuted">가족 공유 코드 (영문/숫자)</label>
+        <input type="text" id="syncCodeInput" placeholder="예: happy-home-77" class="w-full px-3 py-2.5 rounded-xl border border-pink-200 text-sm font-semibold text-center focus:outline-none focus:ring-2 focus:ring-pastelPink">
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="generateRandomSyncCode()" class="flex-1 py-2.5 rounded-xl bg-pastelYellow text-xs font-bold text-textDark hover:opacity-90">
+          랜덤 생성 🎲
+        </button>
+        <button onclick="applySyncCode()" class="flex-1 py-2.5 rounded-xl bg-pastelPink text-xs font-bold text-white hover:bg-pink-400 shadow-sm">
+          연동하기 🔗
+        </button>
+      </div>
+
+      <button onclick="closeModal('syncModal')" class="w-full py-2 text-xs font-bold text-textMuted hover:underline">
+        취소
+      </button>
+    </div>
+  </div>
+
+  <!-- Share Link / QR Code Modal -->
+  <div id="shareModal" class="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-pink-100 space-y-4 text-center">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-textDark">📱 핸드폰 연결 초대</h3>
+        <button onclick="closeModal('shareModal')" class="text-textMuted hover:text-textDark text-sm">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-textMuted">동일한 가족 코드로 접속하려면 아래 QR 코드를 카메라로 스캔하거나 초대 링크를 공유해 주세요!</p>
+
+      <!-- QR Code Container -->
+      <div class="flex justify-center my-2 p-3 bg-pink-50/50 rounded-2xl border border-pink-100">
+        <div id="qrcode" class="p-2 bg-white rounded-xl shadow-xs"></div>
+      </div>
+
+      <div class="space-y-2">
+        <button onclick="copyInviteLink()" class="w-full py-2.5 rounded-xl bg-pastelPink text-xs font-bold text-white shadow-sm hover:bg-pink-400 active:scale-95 transition-all flex items-center justify-center gap-2">
+          <i class="fa-solid fa-copy"></i> 초대 링크 복사하기
+        </button>
+        <button onclick="closeModal('shareModal')" class="w-full py-2 text-xs font-bold text-textMuted hover:underline">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Add Homework Task Modal -->
+  <div id="addTaskModal" class="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-pink-100 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-textDark">📚 새 과제/문제집 추가</h3>
+        <button onclick="closeModal('addTaskModal')" class="text-textMuted hover:text-textDark text-sm">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-bold text-textMuted block mb-1">과제 제목</label>
+          <input type="text" id="newTaskTitle" placeholder="예: 쎈 수학 12p ~ 15p 풀기" class="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs text-textDark focus:outline-none focus:ring-2 focus:ring-pastelPink">
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-textMuted block mb-1">과목 / 종류</label>
+          <select id="newTaskCategory" class="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs text-textDark focus:outline-none focus:ring-2 focus:ring-pastelPink">
+            <option value="📐 수학">📐 수학</option>
+            <option value="🔤 영어">🔤 영어</option>
+            <option value="🇰🇷 국어">🇰🇷 국어</option>
+            <option value="🔬 과학">🔬 과학</option>
+            <option value="🎨 기타/자율">🎨 기타/자율</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-textMuted block mb-1">🎯 담당자 (누가 해야 하는 과제인가요?)</label>
+          <select id="newTaskAssignee" class="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs text-textDark focus:outline-none focus:ring-2 focus:ring-pastelPink">
+            <option value="첫째">👧 첫째</option>
+            <option value="둘째">👱‍♀️ 둘째</option>
+            <option value="모두">👨‍👩‍👧‍👦 모두 함께</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-textMuted block mb-1">📅 마감 기한 (선택)</label>
+          <input type="date" id="newTaskDueDate" class="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs text-textDark focus:outline-none focus:ring-2 focus:ring-pastelPink">
+        </div>
+      </div>
+
+      <button onclick="saveNewTask()" class="w-full py-2.5 rounded-xl bg-pastelPink text-xs font-bold text-white shadow-sm hover:bg-pink-400">
+        등록하기 ✨
+      </button>
+    </div>
+  </div>
+
+  <!-- 4. Add Schedule Modal -->
+  <div id="addScheduleModal" class="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-pink-100 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-textDark">📅 학원/과외 시간표 추가</h3>
+        <button onclick="closeModal('addScheduleModal')" class="text-textMuted hover:text-textDark text-sm">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-bold text-textMuted block mb-1">시작 시간</label>
+          <input type="time" id="newScheduleTime" value="16:00" class="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs text-textDark focus:outline-none focus:ring-2 focus:ring-pastelPink">
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-textMuted block mb-1">🎯 대상 (누구의 학원/과외인가요?)</label>
+          <select id="newScheduleAssignee" class="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs text-textDark focus:outline-none focus:ring-2 focus:ring-pastelPink">
+            <option value="첫째">👧 첫째</option>
+            <option value="둘째">👱‍♀️ 둘째</option>
+            <option value="모두">👨‍👩‍👧‍👦 모두 함께</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-textMuted block mb-1">학원 / 과외 이름</label>
+          <input type="text" id="newScheduleTitle" placeholder="예: 영어 학원 (파닉스)" class="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs text-textDark focus:outline-none focus:ring-2 focus:ring-pastelPink">
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-textMuted block mb-1">장소 / 특이사항</label>
+          <input type="text" id="newScheduleLocation" placeholder="예: 3층 강의실 / 셔틀버스타기" class="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs text-textDark focus:outline-none focus:ring-2 focus:ring-pastelPink">
+        </div>
+      </div>
+
+      <button onclick="saveNewSchedule()" class="w-full py-2.5 rounded-xl bg-pastelMintDark text-xs font-bold text-white shadow-sm hover:opacity-90">
+        시간표 등록 ⏰
+      </button>
+    </div>
+  </div>
+
+  <!-- 5. Reward Shop & Roulette Modal -->
+  <div id="rewardShopModal" class="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-pink-100 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center sticky top-0 bg-white z-10 pt-1 pb-2 border-b border-pink-50">
+        <div class="flex items-center gap-1.5">
+          <span class="text-lg">🎁</span>
+          <h3 class="font-bold text-base text-textDark">보상 교환소 & 룰렛</h3>
+        </div>
+        <button onclick="closeModal('rewardShopModal')" class="text-textMuted hover:text-textDark text-sm">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Roulette Section -->
+      <div class="bg-gradient-to-b from-pastelPinkLight to-pastelYellowLight p-3 rounded-2xl border border-pink-100 text-center space-y-2">
+        <div class="flex justify-between items-center text-xs font-bold">
+          <span class="text-textDark">🎯 행운의 룰렛 게임</span>
+          <span class="text-amber-600">1회 500P</span>
+        </div>
+
+        <!-- Roulette Wheel Visual -->
+        <div class="relative w-40 h-40 mx-auto my-2">
+          <!-- Pointer -->
+          <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 text-red-500 text-lg drop-shadow-sm">
+            🔻
+          </div>
+          <div id="rouletteWheel" class="wheel-spin w-full h-full rounded-full border-4 border-amber-300 shadow-md flex items-center justify-center font-bold text-[11px] overflow-hidden relative" style="background: conic-gradient(#FFB7B2 0deg 90deg, #FFE5A3 90deg 180deg, #B5EAD7 180deg 270deg, #E0C3FC 270deg 360deg);">
+            <div class="absolute inset-0 flex items-center justify-center text-textDark font-black">
+              <span class="bg-white/80 backdrop-blur-xs px-2 py-1 rounded-full shadow-xs">돌려라! 🎲</span>
+            </div>
+          </div>
+        </div>
+
+        <button id="spinBtn" onclick="playRoulette()" class="w-full py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-white font-bold text-xs shadow-sm active:scale-95 transition-all">
+          룰렛 돌리기 (500P 차감)
+        </button>
+      </div>
+
+      <!-- Coupon Exchange List -->
+      <div class="space-y-2">
+        <div class="flex justify-between items-center">
+          <h4 class="font-bold text-xs text-textDark">🎟️ 보상 교환 쿠폰</h4>
+          <span class="text-[10px] text-textMuted">모은 포인트로 교환해요</span>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <div class="p-2.5 rounded-xl border border-pink-100 bg-pink-50/30 flex justify-between items-center">
+            <div>
+              <div class="font-bold text-textDark">⏱️ 시간 제한 15분 늘리기 (첫째)</div>
+              <div class="text-[10px] text-amber-600 font-semibold">500 P</div>
+            </div>
+            <button onclick="buyCoupon('[첫째] 시간 제한 15분 늘리기', 500)" class="bg-pastelPink text-white px-2.5 py-1.5 rounded-lg font-bold shadow-2xs hover:bg-pink-400 active:scale-95">
+              교환
+            </button>
+          </div>
+
+          <div class="p-2.5 rounded-xl border border-pink-100 bg-pink-50/30 flex justify-between items-center">
+            <div>
+              <div class="font-bold text-textDark">🎮 스마트폰/게임 30분 이용권</div>
+              <div class="text-[10px] text-amber-600 font-semibold">1,000 P</div>
+            </div>
+            <button onclick="buyCoupon('스마트폰 30분 이용권', 1000)" class="bg-pastelPink text-white px-2.5 py-1.5 rounded-lg font-bold shadow-2xs hover:bg-pink-400 active:scale-95">
+              교환
+            </button>
+          </div>
+
+          <div class="p-2.5 rounded-xl border border-pink-100 bg-pink-50/30 flex justify-between items-center">
+            <div>
+              <div class="font-bold text-textDark">🍦 좋아하는 맛있는 간식 교환권</div>
+              <div class="text-[10px] text-amber-600 font-semibold">1,500 P</div>
+            </div>
+            <button onclick="buyCoupon('간식 교환권', 1500)" class="bg-pastelPink text-white px-2.5 py-1.5 rounded-lg font-bold shadow-2xs hover:bg-pink-400 active:scale-95">
+              교환
+            </button>
+          </div>
+
+          <div class="p-2.5 rounded-xl border border-pink-100 bg-pink-50/30 flex justify-between items-center">
+            <div>
+              <div class="font-bold text-textDark">🌙 주말 늦게 자기 쿠폰 (30분)</div>
+              <div class="text-[10px] text-amber-600 font-semibold font-semibold">2,000 P</div>
+            </div>
+            <button onclick="buyCoupon('늦게 자기 쿠폰', 2000)" class="bg-pastelPink text-white px-2.5 py-1.5 rounded-lg font-bold shadow-2xs hover:bg-pink-400 active:scale-95">
+              교환
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Claimed Coupons Inventory -->
+      <div class="space-y-1.5 pt-2 border-t border-pink-100">
+        <h4 class="font-bold text-xs text-textDark">🎫 내 쿠폰함</h4>
+        <div id="couponInventory" class="space-y-1">
+          <!-- Dynamic inventory -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none space-y-2 w-full max-w-xs px-4"></div>
+
+  <!-- FIREBASE & CORE APPLICATION SCRIPT -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Parse URL params for automatic family code linking (?code=HAPPY-FAMILY-01)
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramCode = urlParams.get('code');
+    if (paramCode) {
+      localStorage.setItem('fm_family_code', paramCode.toUpperCase().trim());
+    }
+
+    // App ID & Firebase Global setup
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'family-manager-app';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' 
+      ? JSON.parse(__firebase_config) 
+      : {
+          apiKey: "demo-api-key",
+          authDomain: "demo-app.firebaseapp.com",
+          projectId: "demo-app",
+          storageBucket: "demo-app.appspot.com",
+          messagingSenderId: "123456789",
+          appId: "1:123456789:web:abcdef"
+        };
+
+    // Global App State
+    window.state = {
+      role: 'child_1', // 'child_1', 'child_2', 'parent_mom', 'parent_dad'
+      roleName: '첫째',
+      familyCode: localStorage.getItem('fm_family_code') || 'HAPPY-FAMILY-01',
+      points: 0,
+      stickers: 0,
+      tasks: [],
+      schedules: [],
+      coupons: [],
+      history: [], // Activity timeline logs
+      lastUpdated: 0
+    };
+
+    let db = null;
+    let auth = null;
+    let unsubscribeDoc = null;
+    let mqttClient = null;
+
+    // Helper: Role Icon Getter
+    window.getRoleIcon = function(role) {
+      if (role === 'child_1') return '👧';
+      if (role === 'child_2') return '👱‍♀️';
+      if (role === 'parent_mom') return '👩';
+      if (role === 'parent_dad') return '👨';
+      return '👤';
+    };
+
+    // Helper: Format Due Date Badge & D-Day Status
+    window.getDueDateBadge = function(dueDateStr) {
+      if (!dueDateStr) return '';
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dueDateStr);
+      target.setHours(0, 0, 0, 0);
+      
+      const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays < 0) {
+        return `<span class="text-[9px] bg-red-100 text-red-600 border border-red-200 px-1.5 py-0.2 rounded-md font-bold">⚠️ ${Math.abs(diffDays)}일 지남 (${dueDateStr.slice(5)})</span>`;
+      } else if (diffDays === 0) {
+        return `<span class="text-[9px] bg-rose-500 text-white px-1.5 py-0.2 rounded-md font-bold animate-pulse">🔥 오늘 마감</span>`;
+      } else if (diffDays === 1) {
+        return `<span class="text-[9px] bg-amber-100 text-amber-700 border border-amber-300 px-1.5 py-0.2 rounded-md font-bold">⏳ 내일 마감</span>`;
+      } else {
+        return `<span class="text-[9px] bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.2 rounded-md font-medium">📅 D-${diffDays} (${dueDateStr.slice(5)})</span>`;
+      }
+    };
+
+    // Helper: Check if current user is allowed to modify task progress or status
+    window.canUserModifyTask = function(task) {
+      const taskAssignee = task ? (task.assignee || '첫째') : '첫째';
+      // Parents (엄마, 아빠) can manage all family tasks
+      if (window.state.role.startsWith('parent')) return true;
+      // Shared tasks ('모두') can be managed by anyone
+      if (taskAssignee === '모두') return true;
+      // Tasks assigned to current role (e.g., 첫째, 둘째)
+      if (taskAssignee === window.state.roleName) return true;
+      return false;
+    };
+
+    // Helper: Record Activity Log
+    window.addHistoryLog = function(actionText) {
+      const nowTime = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+      const log = {
+        id: 'log-' + Date.now(),
+        actor: window.state.roleName,
+        icon: getRoleIcon(window.state.role),
+        text: actionText,
+        time: nowTime
+      };
+      if (!window.state.history) window.state.history = [];
+      window.state.history.unshift(log); // newest first
+      if (window.state.history.length > 40) window.state.history.pop(); // limit size
+    };
+
+    // Real-Time Cross-Device MQTT Synchronization Setup
+    function initMQTTRealtimeSync() {
+      const brokerUrl = 'wss://broker.emqx.io:8084/mqtt';
+      const clientId = 'fam_mgr_' + Math.random().toString(16).substr(2, 8);
+
+      try {
+        mqttClient = mqtt.connect(brokerUrl, {
+          clientId,
+          keepalive: 60,
+          clean: true,
+          reconnectPeriod: 2000
+        });
+
+        mqttClient.on('connect', () => {
+          updateSyncStatus(`실시간 연동 중: ${window.state.familyCode} 🟢`, false);
+          subscribeMqttTopic(window.state.familyCode);
+        });
+
+        mqttClient.on('message', (topic, message) => {
+          try {
+            const remoteData = JSON.parse(message.toString());
+            if (remoteData && remoteData.senderId !== clientId && remoteData.lastUpdated > window.state.lastUpdated) {
+              window.state.points = remoteData.points ?? window.state.points;
+              window.state.stickers = remoteData.stickers ?? window.state.stickers;
+              window.state.tasks = remoteData.tasks || window.state.tasks;
+              window.state.schedules = remoteData.schedules || window.state.schedules;
+              window.state.coupons = remoteData.coupons || window.state.coupons;
+              window.state.history = remoteData.history || window.state.history;
+              window.state.lastUpdated = remoteData.lastUpdated;
+
+              localStorage.setItem(`fm_data_${window.state.familyCode}`, JSON.stringify({
+                points: window.state.points,
+                stickers: window.state.stickers,
+                tasks: window.state.tasks,
+                schedules: window.state.schedules,
+                coupons: window.state.coupons,
+                history: window.state.history
+              }));
+
+              window.renderAll();
+              window.showToast("실시간 데이터가 업데이트되었습니다! 🔄", "⚡");
+            }
+          } catch (e) {
+            console.error("MQTT Message parsing error:", e);
+          }
+        });
+
+        mqttClient.on('error', (err) => {
+          console.warn("MQTT Error:", err);
+        });
+      } catch (err) {
+        console.warn("MQTT connection failed:", err);
+      }
+    }
+
+    function subscribeMqttTopic(code) {
+      if (mqttClient && mqttClient.connected) {
+        const topic = `family_manager_v2/${code}`;
+        mqttClient.subscribe(topic, { qos: 1 });
+      }
+    }
+
+    // Toast Notification helper
+    window.showToast = function(msg, icon = '✨') {
+      const toast = document.createElement('div');
+      toast.className = 'bg-textDark text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 border border-pink-200/20 transform transition-all duration-300 opacity-0 translate-y-2 pointer-events-auto';
+      toast.innerHTML = `<span>${icon}</span> <span>${msg}</span>`;
+      const container = document.getElementById('toastContainer');
+      container.appendChild(toast);
+      
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2500);
+    };
+
+    // Firebase Initialization
+    async function initFirebase() {
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        updateSyncStatus("온라인 연동 완료 🟢", false);
+        listenToFamilyRoom(window.state.familyCode);
+      } catch (err) {
+        console.warn("Firebase fallback to localStorage:", err);
+        updateSyncStatus("오프라인 모드 (로컬 저장) 🟡", false);
+        loadLocalFallback();
+      }
+    }
+
+    // Real-time Firestore Listener
+    function listenToFamilyRoom(roomCode) {
+      if (!db || !auth.currentUser) return;
+
+      if (unsubscribeDoc) unsubscribeDoc();
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'family_rooms', roomCode);
+
+      updateSyncStatus(`코드 [${roomCode}] 동기화 중...`, true);
+
+      unsubscribeDoc = onSnapshot(roomRef, (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          window.state.points = data.points || 0;
+          window.state.stickers = data.stickers || 0;
+          window.state.tasks = data.tasks || [];
+          window.state.schedules = data.schedules || [];
+          window.state.coupons = data.coupons || [];
+          window.state.history = data.history || [];
+          renderAll();
+          updateSyncStatus(`가족 연동 중: ${roomCode} 🟢`, false);
+        } else {
+          seedInitialData();
+        }
+      }, (err) => {
+        console.error("Firestore Listen Error:", err);
+        updateSyncStatus("동기화 오류 (로컬 모드)", false);
+        loadLocalFallback();
+      });
+    }
+
+    // Seed default initial data
+    async function seedInitialData() {
+      const todayStr = new Date().toISOString().split('T')[0];
+      const initialTasks = [
+        { id: 'task-1', title: '📐 수학 문제집 3장 풀기', category: '📐 수학', assignee: '첫째', dueDate: todayStr, progress: 0, status: 'none', createdBy: '엄마', updatedBy: '엄마' },
+        { id: 'task-2', title: '🔤 영어 단어 20개 암기', category: '🔤 영어', assignee: '둘째', dueDate: '', progress: 25, status: 'none', createdBy: '첫째', updatedBy: '첫째' },
+        { id: 'task-3', title: '🧹 자기 방 정리하기', category: '🎨 기타/자율', assignee: '모두', dueDate: '', progress: 0, memberProgress: { '첫째': 0, '둘째': 0 }, status: 'none', createdBy: '아빠', updatedBy: '아빠' }
+      ];
+      const initialSchedules = [
+        { id: 'sch-1', time: '15:30', title: '영어 학원 🔤', location: '지하철역 앞 건물 4층', assignee: '첫째', createdBy: '엄마' },
+        { id: 'sch-2', time: '17:00', title: '수학 과외 📐', location: '우리집 거실', assignee: '둘째', createdBy: '아빠' }
+      ];
+      window.state.tasks = initialTasks;
+      window.state.schedules = initialSchedules;
+      window.state.points = 0;
+      window.state.stickers = 0;
+      window.state.coupons = [];
+      window.state.history = [
+        { id: 'log-init', actor: '매니저', icon: '🎀', text: '우리집 칭찬매니저 공간이 설정되었습니다!', time: '방금' }
+      ];
+      await window.saveStateToRemote();
+    }
+
+    // Save state to Firestore, MQTT Broadcast & LocalStorage
+    window.saveStateToRemote = async function() {
+      const now = Date.now();
+      window.state.lastUpdated = now;
+
+      const payload = {
+        points: window.state.points,
+        stickers: window.state.stickers,
+        tasks: window.state.tasks,
+        schedules: window.state.schedules,
+        coupons: window.state.coupons,
+        history: window.state.history || [],
+        lastUpdated: now
+      };
+
+      // 1. Local Backup
+      localStorage.setItem(`fm_data_${window.state.familyCode}`, JSON.stringify(payload));
+
+      // 2. Broadcast via MQTT WebSocket
+      if (mqttClient && mqttClient.connected) {
+        const topic = `family_manager_v2/${window.state.familyCode}`;
+        mqttClient.publish(topic, JSON.stringify({
+          ...payload,
+          senderId: mqttClient.options.clientId
+        }), { qos: 1, retain: true });
+      }
+
+      // 3. Save to Firestore if available
+      if (!db || !auth || !auth.currentUser) return;
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'family_rooms', window.state.familyCode);
+        await setDoc(roomRef, {
+          ...payload,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (e) {
+        console.warn("Firestore save fallback:", e);
+      }
+    };
+
+    function loadLocalFallback() {
+      const saved = localStorage.getItem(`fm_data_${window.state.familyCode}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        window.state.points = parsed.points || 0;
+        window.state.stickers = parsed.stickers || 0;
+        window.state.tasks = parsed.tasks || [];
+        window.state.schedules = parsed.schedules || [];
+        window.state.coupons = parsed.coupons || [];
+        window.state.history = parsed.history || [];
+      } else {
+        seedInitialData();
+      }
+      renderAll();
+    }
+
+    function updateSyncStatus(text, isLoading) {
+      const el = document.getElementById('syncStatusText');
+      if (!el) return;
+      if (isLoading) {
+        el.innerHTML = `<i class="fa-solid fa-rotate text-pink-400 animate-spin mr-1"></i> ${text}`;
+      } else {
+        el.innerHTML = `<i class="fa-solid fa-cloud text-pastelMintDark mr-1"></i> ${text}`;
+      }
+      document.getElementById('familyRoomDisplay').innerText = `가족 코드: ${window.state.familyCode}`;
+    }
+
+    // Main Render Function
+    window.renderAll = function() {
+      // 1. Points & Stickers
+      document.getElementById('pointDisplay').innerText = window.state.points.toLocaleString();
+      document.getElementById('stickerCount').innerText = `(${window.state.stickers}개)`;
+
+      // 3. Tasks Render with Author, Last Editor & Assignee Priority Sorting
+      const taskList = document.getElementById('taskList');
+      taskList.innerHTML = '';
+      const tasks = window.state.tasks || [];
+      document.getElementById('taskBadgeCount').innerText = tasks.length;
+
+      if (tasks.length === 0) {
+        taskList.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-white rounded-2xl border border-dashed border-slate-200">오늘 완료해야 할 과제가 없어요 🎈</div>`;
+      } else {
+        // Sort tasks: Current active mode's tasks & '모두' tasks come first, uncompleted first
+        const currentRoleName = window.state.roleName;
+        const sortedTasks = [...tasks].sort((a, b) => {
+          const aAssignee = a.assignee || '첫째';
+          const bAssignee = b.assignee || '첫째';
+
+          const aIsMine = (aAssignee === currentRoleName || aAssignee === '모두');
+          const bIsMine = (bAssignee === currentRoleName || bAssignee === '모두');
+
+          // 1. My assigned tasks or '모두' tasks at top
+          if (aIsMine && !bIsMine) return -1;
+          if (!aIsMine && bIsMine) return 1;
+
+          // 2. Exact match for current role over '모두'
+          if (aAssignee === currentRoleName && bAssignee !== currentRoleName) return -1;
+          if (aAssignee !== currentRoleName && bAssignee === currentRoleName) return 1;
+
+          // 3. Uncompleted before completed
+          const aDone = (a.progress >= 100 || a.status === 'approved');
+          const bDone = (b.progress >= 100 || b.status === 'approved');
+          if (!aDone && bDone) return -1;
+          if (aDone && !bDone) return 1;
+
+          return 0;
+        });
+
+        sortedTasks.forEach(task => {
+          const taskAssignee = task.assignee || '첫째';
+          const isGroupTask = (taskAssignee === '모두');
+          
+          if (isGroupTask && !task.memberProgress) {
+            task.memberProgress = { '첫째': task.progress || 0, '둘째': task.progress || 0 };
+          }
+
+          const progress = isGroupTask 
+            ? Math.floor(((task.memberProgress['첫째'] || 0) + (task.memberProgress['둘째'] || 0)) / 2)
+            : (task.progress || (task.status === 'approved' ? 100 : 0));
+
+          const isMine = (taskAssignee === window.state.roleName || isGroupTask);
+
+          const assigneeBadge = `<span class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1"><span>${taskAssignee === '첫째' ? '👧' : taskAssignee === '둘째' ? '👱‍♀️' : taskAssignee === '모두' ? '👨‍👩‍👧‍👦' : '👤'}</span><span>${taskAssignee}</span></span>`;
+          const dueDateBadge = window.getDueDateBadge(task.dueDate);
+
+          let actionUI = '';
+          const isAllowed = window.canUserModifyTask(task);
+
+          if (task.status === 'approved' || progress >= 100) {
+            actionUI = `<span class="text-[11px] text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl font-bold border border-emerald-200">🎉 모두 완료 (+500P)</span>`;
+          } else if (!isAllowed) {
+            actionUI = `<span class="text-[11px] text-slate-400 bg-slate-100 px-2.5 py-1 rounded-xl font-medium border border-slate-200/80">🔒 ${taskAssignee} 담당 과제</span>`;
+          } else if (task.status === 'pending') {
+            if (window.state.role.startsWith('parent')) {
+              actionUI = `
+                <div class="flex items-center gap-1">
+                  <button onclick="approveTask('${task.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-bold text-xs shadow-xs active:scale-95 badge-bounce">
+                    👍 최종 승인
+                  </button>
+                </div>
+              `;
+            } else {
+              actionUI = `<span class="text-[11px] text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-xl font-bold border border-indigo-100 animate-pulse">${progress}% 승인 요청중 💌</span>`;
+            }
+          } else {
+            if (window.state.role.startsWith('parent')) {
+              actionUI = `
+                <div class="flex items-center gap-1 flex-wrap justify-end">
+                  ${isGroupTask ? `
+                    <button onclick="stepMemberTaskProgress('${task.id}', '첫째')" class="bg-indigo-600 text-white px-2 py-1 rounded-lg text-[10px] font-bold">👧 첫째+25%</button>
+                    <button onclick="stepMemberTaskProgress('${task.id}', '둘째')" class="bg-purple-600 text-white px-2 py-1 rounded-lg text-[10px] font-bold">👱‍♀️ 둘째+25%</button>
+                    <button onclick="stepMemberTaskProgress('${task.id}', '모두')" class="bg-emerald-600 text-white px-2 py-1 rounded-lg text-[10px] font-bold">👨‍👩‍👧‍👦 단체+25%</button>
+                  ` : `
+                    <span class="text-[11px] text-slate-400 bg-slate-100 px-2.5 py-1 rounded-xl font-medium border border-slate-200/80">👶 자녀 수행 대기중</span>
+                  `}
+                </div>
+              `;
+            } else {
+              if (isGroupTask) {
+                const currentRole = window.state.roleName; // '첫째' or '둘째'
+                actionUI = `
+                  <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                    <button onclick="stepMemberTaskProgress('${task.id}', '${currentRole}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 rounded-xl font-bold text-xs shadow-2xs active:scale-95 transition-all flex items-center gap-1">
+                      <span>내 달성도 +25%</span>
+                    </button>
+                    <button onclick="stepMemberTaskProgress('${task.id}', '모두')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-xl font-bold text-xs shadow-2xs active:scale-95 transition-all flex items-center gap-1">
+                      <span>👨‍👩‍👧‍👦 단체 +25%</span>
+                    </button>
+                  </div>
+                `;
+              } else {
+                actionUI = `
+                  <div class="flex items-center gap-1">
+                    <button onclick="stepTaskProgress('${task.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 rounded-xl font-bold text-xs shadow-2xs active:scale-95 transition-all flex items-center gap-1">
+                      <span>+25%</span>
+                      <i class="fa-solid fa-angles-right text-[10px]"></i>
+                    </button>
+                    ${progress > 0 ? `
+                      <button onclick="requestTaskApproval('${task.id}')" class="bg-slate-900 hover:bg-slate-800 text-white px-2 py-1.5 rounded-xl font-bold text-[11px] active:scale-95">
+                        승인요청
+                      </button>
+                    ` : ''}
+                  </div>
+                `;
+              }
+            }
+          }
+
+          taskList.innerHTML += `
+            <div class="p-3.5 bg-white rounded-2xl border ${isMine ? 'border-indigo-300 ring-1 ring-indigo-100' : 'border-slate-200/80'} shadow-2xs space-y-2.5 transition-all">
+              <div class="flex justify-between items-start gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-base">${task.category.split(' ')[0]}</span>
+                  <div>
+                    <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                      ${assigneeBadge}
+                      ${dueDateBadge}
+                      ${isMine ? `<span class="text-[9px] bg-indigo-50 text-indigo-600 border border-indigo-200 px-1 rounded font-bold">${isGroupTask ? '단체 과제' : '내 과제'}</span>` : ''}
+                    </div>
+                    <h4 class="font-bold text-xs text-slate-800 ${progress >= 100 ? 'line-through text-slate-400' : ''}">${task.title}</h4>
+                    <div class="flex items-center gap-1.5 mt-1">
+                      <span class="text-[10px] text-slate-400 font-medium">${task.category}</span>
+                      <span class="text-[9px] bg-slate-100 text-slate-500 border border-slate-200 px-1.5 py-0.2 rounded-md font-medium">등록: ${task.createdBy || '가족'}</span>
+                      ${task.updatedBy ? `<span class="text-[9px] bg-indigo-50 text-indigo-600 border border-indigo-100 px-1.5 py-0.2 rounded-md font-medium">최근변경: ${task.updatedBy}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                ${window.state.role.startsWith('parent') ? `
+                  <button onclick="deleteTask('${task.id}')" class="text-slate-300 hover:text-red-500 p-1.5 text-xs transition-colors rounded-lg hover:bg-red-50" title="과제 삭제">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                ` : ''}
+              </div>
+
+              <!-- Progress Bar Section -->
+              <div class="space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                ${isGroupTask ? `
+                  <div class="space-y-1.5">
+                    <div>
+                      <div class="flex justify-between items-center text-[10px] font-bold mb-0.5">
+                        <span class="text-slate-600">👧 첫째 달성도</span>
+                        <span class="text-indigo-600">${task.memberProgress['첫째'] || 0}%</span>
+                      </div>
+                      <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-indigo-500 h-full rounded-full transition-all duration-300" style="width: ${task.memberProgress['첫째'] || 0}%"></div>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="flex justify-between items-center text-[10px] font-bold mb-0.5">
+                        <span class="text-slate-600">👱‍♀️ 둘째 달성도</span>
+                        <span class="text-purple-600">${task.memberProgress['둘째'] || 0}%</span>
+                      </div>
+                      <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-purple-500 h-full rounded-full transition-all duration-300" style="width: ${task.memberProgress['둘째'] || 0}%"></div>
+                      </div>
+                    </div>
+                  </div>
+                ` : `
+                  <div class="flex justify-between items-center text-[10px] font-bold">
+                    <span class="text-slate-400">달성도</span>
+                    <span class="text-indigo-600">${progress}% 완료</span>
+                  </div>
+                  <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                    <div class="bg-gradient-to-r from-indigo-500 to-indigo-600 h-full rounded-full transition-all duration-300" style="width: ${progress}%"></div>
+                  </div>
+                `}
+              </div>
+
+              <div class="flex justify-end items-center pt-0.5">
+                ${actionUI}
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      renderStickers();
+      renderSchedules();
+      renderHistory();
+      renderCoupons();
+    };
+
+    // Render 10 Sticker Slots
+    function renderStickers() {
+      const stickerGrid = document.getElementById('stickerGrid');
+      if (!stickerGrid) return;
+      stickerGrid.innerHTML = '';
+      const totalStickers = window.state.stickers || 0;
+      for (let i = 1; i <= 10; i++) {
+        const isEarned = i <= (totalStickers % 10) || (totalStickers > 0 && totalStickers % 10 === 0 && i <= 10);
+        stickerGrid.innerHTML += `
+          <div class="aspect-square rounded-xl border ${isEarned ? 'bg-amber-100 border-amber-300' : 'bg-slate-100 border-dashed border-slate-300'} flex items-center justify-center text-lg shadow-2xs">
+            ${isEarned ? '🌟' : '<span class="text-xs text-slate-300 font-bold">' + i + '</span>'}
+          </div>
+        `;
+      }
+    }
+
+    // Render Schedules
+    function renderSchedules() {
+      const scheduleList = document.getElementById('scheduleList');
+      if (!scheduleList) return;
+      scheduleList.innerHTML = '';
+      const schedules = window.state.schedules || [];
+
+      if (schedules.length === 0) {
+        scheduleList.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-white rounded-2xl border border-dashed border-slate-200">등록된 학원/과외 일정이 없습니다 ⏰</div>`;
+        return;
+      }
+
+      // Sort: current child/role schedules first, then by time
+      const currentRoleName = window.state.roleName;
+      const sortedSchedules = [...schedules].sort((a, b) => {
+        const aAssignee = a.assignee || '첫째';
+        const bAssignee = b.assignee || '첫째';
+
+        const aIsMine = (aAssignee === currentRoleName || aAssignee === '모두');
+        const bIsMine = (bAssignee === currentRoleName || bAssignee === '모두');
+
+        if (aIsMine && !bIsMine) return -1;
+        if (!aIsMine && bIsMine) return 1;
+
+        return (a.time || '').localeCompare(b.time || '');
+      });
+
+      sortedSchedules.forEach(item => {
+        const itemAssignee = item.assignee || '첫째';
+        const isMine = (itemAssignee === window.state.roleName || itemAssignee === '모두');
+        const assigneeBadge = `<span class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1"><span>${itemAssignee === '첫째' ? '👧' : itemAssignee === '둘째' ? '👱‍♀️' : itemAssignee === '모두' ? '👨‍👩‍👧‍👦' : '👤'}</span><span>${itemAssignee}</span></span>`;
+
+        scheduleList.innerHTML += `
+          <div class="p-3 bg-white rounded-2xl border ${isMine ? 'border-teal-300 ring-1 ring-teal-100' : 'border-slate-200/80'} shadow-2xs flex justify-between items-center">
+            <div class="flex items-center gap-3">
+              <div class="bg-teal-50 text-teal-700 font-extrabold text-xs px-2.5 py-1.5 rounded-xl border border-teal-200 flex flex-col items-center justify-center">
+                <span>${item.time}</span>
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5 mb-1">
+                  ${assigneeBadge}
+                  ${isMine ? `<span class="text-[9px] bg-teal-50 text-teal-700 border border-teal-200 px-1 rounded font-bold">내 일정</span>` : ''}
+                </div>
+                <h4 class="font-bold text-xs text-slate-800">${item.title}</h4>
+                <p class="text-[10px] text-slate-400">${item.location || '장소 미지정'} (등록: ${item.createdBy || '가족'})</p>
+              </div>
+            </div>
+            ${window.state.role.startsWith('parent') ? `
+              <button onclick="deleteSchedule('${item.id}')" class="text-slate-300 hover:text-red-500 p-1.5 text-xs transition-colors rounded-lg hover:bg-red-50" title="일정 삭제">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            ` : ''}
+          </div>
+        `;
+      });
+    }
+
+    // Render History Timeline
+    function renderHistory() {
+      const historyList = document.getElementById('historyList');
+      if (!historyList) return;
+      historyList.innerHTML = '';
+      const history = window.state.history || [];
+
+      if (history.length === 0) {
+        historyList.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-white rounded-2xl border border-dashed border-slate-200">아직 활동 내역이 없습니다 📜</div>`;
+        return;
+      }
+
+      history.forEach(log => {
+        historyList.innerHTML += `
+          <div class="p-2.5 bg-white rounded-xl border border-slate-200/70 shadow-2xs flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+              <span class="text-base">${log.icon || '💬'}</span>
+              <div>
+                <span class="font-bold text-slate-800">[${log.actor}]</span>
+                <span class="text-slate-600">${log.text}</span>
+              </div>
+            </div>
+            <span class="text-[10px] text-slate-400 shrink-0 ml-2">${log.time}</span>
+          </div>
+        `;
+      });
+    }
+
+    // Render Coupons
+    function renderCoupons() {
+      const container = document.getElementById('couponInventory');
+      if (!container) return;
+      container.innerHTML = '';
+      const coupons = window.state.coupons || [];
+
+      if (coupons.length === 0) {
+        container.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">보관된 쿠폰이 없습니다</p>`;
+        return;
+      }
+
+      coupons.forEach(c => {
+        container.innerHTML += `
+          <div class="p-2 rounded-xl bg-amber-50 border border-amber-200 flex justify-between items-center text-xs">
+            <span class="font-bold text-slate-800">🎟️ ${c.title}</span>
+            <button onclick="useCoupon('${c.id}')" class="bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold px-2 py-1 rounded-lg">
+              사용하기
+            </button>
+          </div>
+        `;
+      });
+    }
+
+    // Task Creation Handler
+    window.saveNewTask = async function() {
+      const titleInput = document.getElementById('newTaskTitle');
+      const categoryInput = document.getElementById('newTaskCategory');
+      const assigneeInput = document.getElementById('newTaskAssignee');
+      const dueDateInput = document.getElementById('newTaskDueDate');
+
+      const title = titleInput ? titleInput.value.trim() : '';
+      const category = categoryInput ? categoryInput.value : '📐 수학';
+      const assignee = assigneeInput ? assigneeInput.value : '첫째';
+      const dueDate = dueDateInput ? dueDateInput.value : '';
+
+      if (!title) {
+        window.showToast('과제 제목을 입력해 주세요!', '⚠️');
+        return;
+      }
+
+      const newTask = {
+        id: 'task-' + Date.now(),
+        title,
+        category,
+        assignee,
+        dueDate,
+        progress: 0,
+        memberProgress: assignee === '모두' ? { '첫째': 0, '둘째': 0 } : null,
+        rewardedMembers: {},
+        status: 'none',
+        createdBy: window.state.roleName,
+        updatedBy: window.state.roleName
+      };
+
+      if (!window.state.tasks) window.state.tasks = [];
+      window.state.tasks.unshift(newTask);
+
+      const dueMsg = dueDate ? ` (~${dueDate})` : '';
+      addHistoryLog(`새 과제 '${title}' (${assignee} 담당${dueMsg}) 추가함`);
+      closeModal('addTaskModal');
+      
+      titleInput.value = '';
+      if (dueDateInput) dueDateInput.value = '';
+
+      window.renderAll();
+      await window.saveStateToRemote();
+      window.showToast(`[${assignee}] 담당 과제가 추가되었습니다! ✨`);
+    };
+
+    // Tab Navigation Handler
+    window.switchTab = function(tabName) {
+      const tasksTab = document.getElementById('tasksTab');
+      const scheduleTab = document.getElementById('scheduleTab');
+      const historyTab = document.getElementById('historyTab');
+
+      const tabTasksBtn = document.getElementById('tabTasksBtn');
+      const tabScheduleBtn = document.getElementById('tabScheduleBtn');
+      const tabHistoryBtn = document.getElementById('tabHistoryBtn');
+
+      if (!tasksTab || !scheduleTab || !historyTab) return;
+
+      // Hide all tabs
+      tasksTab.classList.add('hidden');
+      scheduleTab.classList.add('hidden');
+      historyTab.classList.add('hidden');
+
+      // Reset button styles
+      [tabTasksBtn, tabScheduleBtn, tabHistoryBtn].forEach(btn => {
+        if (btn) {
+          btn.className = 'flex-1 py-2 rounded-xl text-center transition-all text-slate-500 hover:text-slate-800';
+        }
+      });
+
+      // Activate selected tab
+      const activeClass = 'flex-1 py-2 rounded-xl text-center transition-all bg-white text-slate-900 shadow-xs font-bold';
+
+      if (tabName === 'tasks') {
+        tasksTab.classList.remove('hidden');
+        if (tabTasksBtn) tabTasksBtn.className = activeClass;
+      } else if (tabName === 'schedule') {
+        scheduleTab.classList.remove('hidden');
+        if (tabScheduleBtn) tabScheduleBtn.className = activeClass;
+      } else if (tabName === 'history') {
+        historyTab.classList.remove('hidden');
+        if (tabHistoryBtn) tabHistoryBtn.className = activeClass;
+      }
+    };
+
+    // Generic Modal Control Helpers
+    window.openModal = function(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.remove('hidden');
+    };
+
+    window.closeModal = function(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.add('hidden');
+    };
+
+    window.openRoleModal = () => window.openModal('roleModal');
+    window.openSyncModal = () => window.openModal('syncModal');
+    window.openAddTaskModal = () => window.openModal('addTaskModal');
+    window.openAddScheduleModal = () => window.openModal('addScheduleModal');
+    window.openRewardShopModal = () => window.openModal('rewardShopModal');
+
+    window.openShareModal = function() {
+      window.openModal('shareModal');
+      const qrContainer = document.getElementById('qrcode');
+      if (qrContainer) {
+        qrContainer.innerHTML = '';
+        const shareUrl = `${window.location.origin}${window.location.pathname}?code=${encodeURIComponent(window.state.familyCode)}`;
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(qrContainer, {
+            text: shareUrl,
+            width: 128,
+            height: 128,
+            colorDark : "#0f172a",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.H
+          });
+        }
+      }
+    };
+
+    window.setRole = async function(roleKey, roleName) {
+      window.state.role = roleKey;
+      window.state.roleName = roleName;
+
+      const iconEl = document.getElementById('roleIcon');
+      const nameEl = document.getElementById('roleName');
+      if (iconEl) iconEl.innerText = window.getRoleIcon(roleKey);
+      if (nameEl) nameEl.innerText = roleName;
+
+      addHistoryLog(`프로필을 '${roleName}'(으)로 전환했습니다`);
+      closeModal('roleModal');
+      window.renderAll();
+      window.showToast(`[${roleName}] 모드로 전환되었습니다! 👋`);
+    };
+
+    window.generateRandomSyncCode = function() {
+      const randomCode = 'HAPPY-HOME-' + Math.floor(100 + Math.random() * 900);
+      const input = document.getElementById('syncCodeInput');
+      if (input) input.value = randomCode;
+    };
+
+    window.applySyncCode = async function() {
+      const input = document.getElementById('syncCodeInput');
+      const newCode = input ? input.value.trim().toUpperCase() : '';
+      if (!newCode) {
+        window.showToast('가족 코드를 입력해 주세요!', '⚠️');
+        return;
+      }
+
+      window.state.familyCode = newCode;
+      localStorage.setItem('fm_family_code', newCode);
+      closeModal('syncModal');
+
+      if (typeof subscribeMqttTopic === 'function') {
+        subscribeMqttTopic(newCode);
+      }
+      if (typeof listenToFamilyRoom === 'function') {
+        listenToFamilyRoom(newCode);
+      }
+
+      window.showToast(`가족 연동 코드가 [${newCode}]로 설정되었습니다! 🔗`);
+    };
+
+    window.copyInviteLink = function() {
+      const shareUrl = `${window.location.origin}${window.location.pathname}?code=${encodeURIComponent(window.state.familyCode)}`;
+      const dummy = document.createElement('textarea');
+      document.body.appendChild(dummy);
+      dummy.value = shareUrl;
+      dummy.select();
+      document.execCommand('copy');
+      document.body.removeChild(dummy);
+
+      window.showToast('초대 링크가 클립보드에 복사되었습니다! 📋');
+    };
+
+    window.saveNewSchedule = async function() {
+      const timeInput = document.getElementById('newScheduleTime');
+      const assigneeInput = document.getElementById('newScheduleAssignee');
+      const titleInput = document.getElementById('newScheduleTitle');
+      const locationInput = document.getElementById('newScheduleLocation');
+
+      const time = timeInput ? timeInput.value : '16:00';
+      const assignee = assigneeInput ? assigneeInput.value : '첫째';
+      const title = titleInput ? titleInput.value.trim() : '';
+      const location = locationInput ? locationInput.value.trim() : '';
+
+      if (!title) {
+        window.showToast('학원/과외 이름을 입력해 주세요!', '⚠️');
+        return;
+      }
+
+      const newSchedule = {
+        id: 'sch-' + Date.now(),
+        time,
+        assignee,
+        title,
+        location,
+        createdBy: window.state.roleName
+      };
+
+      if (!window.state.schedules) window.state.schedules = [];
+      window.state.schedules.push(newSchedule);
+
+      addHistoryLog(`새 일정 '${title}' (${time}, ${assignee}) 추가함`);
+      closeModal('addScheduleModal');
+
+      if (titleInput) titleInput.value = '';
+      if (locationInput) locationInput.value = '';
+
+      window.renderAll();
+      await window.saveStateToRemote();
+      window.showToast(`[${assignee}] 학원 일정이 추가되었습니다! ⏰`);
+    };
+
+    window.deleteSchedule = async function(id) {
+      const schedule = (window.state.schedules || []).find(s => s.id === id);
+      window.state.schedules = (window.state.schedules || []).filter(s => s.id !== id);
+
+      if (schedule) {
+        addHistoryLog(`일정 '${schedule.title}' 삭제함`);
+      }
+
+      window.renderAll();
+      await window.saveStateToRemote();
+      window.showToast('일정이 삭제되었습니다.');
+    };
+
+    window.stepMemberTaskProgress = async function(id, member) {
+      const task = (window.state.tasks || []).find(t => t.id === id);
+      if (!task) return;
+
+      if (!task.memberProgress) {
+        task.memberProgress = { '첫째': task.progress || 0, '둘째': task.progress || 0 };
+      }
+      if (!task.rewardedMembers) task.rewardedMembers = {};
+
+      const targets = (member === '모두') ? ['첫째', '둘째'] : [member];
+      let updatedNames = [];
+
+      targets.forEach(m => {
+        const currentVal = task.memberProgress[m] || 0;
+        if (currentVal < 100) {
+          const newVal = Math.min(100, currentVal + 25);
+          task.memberProgress[m] = newVal;
+          updatedNames.push(`${m}(${newVal}%)`);
+
+          // Individual 100% completion reward check
+          if (newVal === 100 && !task.rewardedMembers[m]) {
+            task.rewardedMembers[m] = true;
+            window.state.points = (window.state.points || 0) + 500;
+            window.state.stickers = (window.state.stickers || 0) + 1;
+            addHistoryLog(`[${m}] 과제 '${task.title}' 100% 달성 (+500P, 🌟+1)`);
+            if (typeof confetti === 'function') confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
+          }
+        }
+      });
+
+      // Overall average progress calculation
+      const avgProgress = Math.floor(((task.memberProgress['첫째'] || 0) + (task.memberProgress['둘째'] || 0)) / 2);
+      task.progress = avgProgress;
+      task.updatedBy = window.state.roleName;
+
+      if (task.memberProgress['첫째'] === 100 && task.memberProgress['둘째'] === 100) {
+        task.status = 'approved';
+        addHistoryLog(`단체 과제 '${task.title}' 최종 전체 완료! 🎉`);
+        window.showToast(`🎉 모든 인원 달성 완료! 축하합니다!`);
+      } else {
+        addHistoryLog(`'${task.title}' - ${updatedNames.join(', ')} 달성도 업데이트`);
+        window.showToast(`달성도 업데이트: ${updatedNames.join(', ')}`);
+      }
+
+      window.renderAll();
+      await window.saveStateToRemote();
+    };
+
+    window.stepTaskProgress = async function(id) {
+      // 부모 모드에서는 달성도 직접 증가 불가
+      if (window.state.role.startsWith('parent')) {
+        window.showToast('부모님 모드에서는 달성도를 올릴 수 없습니다. 자녀가 직접 수행하도록 해주세요! 👧', '⚠️');
+        return;
+      }
+
+      const task = (window.state.tasks || []).find(t => t.id === id);
+      if (!task) return;
+
+      task.progress = Math.min(100, (task.progress || 0) + 25);
+      task.updatedBy = window.state.roleName;
+
+      if (task.progress >= 100) {
+        task.status = 'approved';
+        window.state.points = (window.state.points || 0) + 500;
+        window.state.stickers = (window.state.stickers || 0) + 1;
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+        }
+        addHistoryLog(`과제 '${task.title}' 100% 달성 완료 (+500P, 🌟+1)`);
+        window.showToast(`🎉 100% 완료! 500P와 칭찬 스티커를 받았습니다!`);
+      } else {
+        addHistoryLog(`과제 '${task.title}' 진행률 ${task.progress}%로 업데이트`);
+        window.showToast(`과제 진행률: ${task.progress}%`);
+      }
+
+      window.renderAll();
+      await window.saveStateToRemote();
+    };
+
+    window.approveTask = async function(id) {
+      const task = (window.state.tasks || []).find(t => t.id === id);
+      if (!task) return;
+
+      task.progress = 100;
+      task.status = 'approved';
+      task.updatedBy = window.state.roleName;
+
+      window.state.points = (window.state.points || 0) + 500;
+      window.state.stickers = (window.state.stickers || 0) + 1;
+
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      }
+
+      addHistoryLog(`[${window.state.roleName}]님이 과제 '${task.title}' 승인 완료 (+500P, 🌟+1)`);
+      window.showToast(`👍 과제가 승인되었습니다! (+500P, 스티커 +1)`);
+
+      window.renderAll();
+      await window.saveStateToRemote();
+    };
+
+    window.requestTaskApproval = async function(id) {
+      const task = (window.state.tasks || []).find(t => t.id === id);
+      if (!task) return;
+
+      task.status = 'pending';
+      task.updatedBy = window.state.roleName;
+
+      addHistoryLog(`과제 '${task.title}' (${task.progress}%) 승인 요청`);
+      window.showToast('부모님께 승인 요청을 보냈습니다! 💌');
+
+      window.renderAll();
+      await window.saveStateToRemote();
+    };
+
+    window.deleteTask = async function(id) {
+      const task = (window.state.tasks || []).find(t => t.id === id);
+      window.state.tasks = (window.state.tasks || []).filter(t => t.id !== id);
+
+      if (task) {
+        addHistoryLog(`과제 '${task.title}' 삭제함`);
+      }
+
+      window.renderAll();
+      await window.saveStateToRemote();
+      window.showToast('과제가 삭제되었습니다.');
+    };
+
+    window.playRoulette = function() {
+      if ((window.state.points || 0) < 500) {
+        window.showToast('포인트가 부족합니다! (500P 필요)', '⚠️');
+        return;
+      }
+
+      const spinBtn = document.getElementById('spinBtn');
+      if (spinBtn) spinBtn.disabled = true;
+
+      window.state.points -= 500;
+      const wheel = document.getElementById('rouletteWheel');
+      const randomDeg = 1440 + Math.floor(Math.random() * 360);
+      if (wheel) {
+        wheel.style.transform = `rotate(${randomDeg}deg)`;
+      }
+
+      setTimeout(() => {
+        const rewards = [
+          { text: '1,000P 획득!', points: 1000 },
+          { text: '500P (본전!)', points: 500 },
+          { text: '스마트폰 15분 이용권', coupon: '스마트폰 15분 이용권' },
+          { text: '다음 기회에... 😅', points: 0 }
+        ];
+        const reward = rewards[Math.floor(Math.random() * rewards.length)];
+        if (reward.points) {
+          window.state.points += reward.points;
+        }
+        if (reward.coupon) {
+          if (!window.state.coupons) window.state.coupons = [];
+          window.state.coupons.push({ id: 'cp-' + Date.now(), title: reward.coupon });
+        }
+        addHistoryLog(`룰렛 도전: ${reward.text}`);
+        if (spinBtn) spinBtn.disabled = false;
+        window.renderAll();
+        window.saveStateToRemote();
+        if (typeof confetti === 'function') confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+        window.showToast(`🎉 룰렛 결과: ${reward.text}`);
+      }, 3500);
+    };
+
+    window.buyCoupon = async function(title, price) {
+      if ((window.state.points || 0) < price) {
+        window.showToast(`포인트가 부족합니다! (${price}P 필요)`, '⚠️');
+        return;
+      }
+
+      window.state.points -= price;
+      if (!window.state.coupons) window.state.coupons = [];
+      window.state.coupons.push({ id: 'cp-' + Date.now(), title });
+
+      addHistoryLog(`'${title}' 쿠폰 교환 (-${price}P)`);
+      window.renderAll();
+      await window.saveStateToRemote();
+      window.showToast(`🎟️ '${title}' 교환 완료! 내 쿠폰함에서 확인하세요.`);
+    };
+
+    window.useCoupon = async function(id) {
+      const coupon = (window.state.coupons || []).find(c => c.id === id);
+      window.state.coupons = (window.state.coupons || []).filter(c => c.id !== id);
+
+      if (coupon) {
+        addHistoryLog(`'${coupon.title}' 쿠폰 사용함`);
+      }
+
+      window.renderAll();
+      await window.saveStateToRemote();
+      window.showToast('쿠폰이 사용되었습니다! 🎉');
+    };
+
+    window.clearHistoryLogs = async function() {
+      window.state.history = [];
+      window.renderAll();
+      await window.saveStateToRemote();
+      window.showToast('활동 기록을 비웠습니다.');
+    };
+
+    // Initialize Application
+    document.addEventListener('DOMContentLoaded', () => {
+      window.switchTab('tasks');
+      initFirebase();
+      initMQTTRealtimeSync();
+    });
+  </script>
+</body>
+</html>
